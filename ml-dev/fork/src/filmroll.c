@@ -197,6 +197,18 @@ static int shooting_screen()
 #define FOS_TWO_DIALS 0
 #endif
 
+/* Canon's meter reading, 1/8 EV, + = too bright (the HUD's needle). Magic
+ * Lantern reads it from where Canon keeps it (AE_VALUE in the camera's
+ * consts.h), which isn't known on the 750D yet: there the HUD has no needle,
+ * and its readout and frame count work as on the others. */
+#ifdef AE_VALUE
+#define HAVE_METER 1
+static int meter_ev8() { return get_ae_value(); }
+#else
+#define HAVE_METER 0
+static int meter_ev8() { return 0; }
+#endif
+
 #define DBG_STATE(what) dbg("%s: ml=%d lv=%d idle=%d movie=%d/%d mode=%d gui=%d", what, \
                             ml_started, lv, display_idle(), film_movie_mode(), is_movie_mode(), shooting_mode, CURRENT_GUI_MODE)
 
@@ -408,7 +420,7 @@ static void expsim_step()
     {
         tries++;
         set_expsim(want);
-        dbg("expsim: %s, Canon's now %d (try %d), meter %d", want ? "on" : "off", get_expsim(), tries, get_ae_value());
+        dbg("expsim: %s, Canon's now %d (try %d), meter %d", want ? "on" : "off", get_expsim(), tries, meter_ev8());
         if (get_expsim() != want)
         {
             wait_until = get_ms_clock() + 1000;
@@ -1851,8 +1863,8 @@ static void hud_draw(int lit, int blink, int plate, int all, int only_stale)
     h.widest = lens_is_manual() ? lens_widest : 0;
     if (lit)
     {
-        int ev8 = get_ae_value();               /* meter reading, 1/8 EV, + = too bright */
-        h.meter = 1;
+        int ev8 = meter_ev8();                  /* meter reading, 1/8 EV, + = too bright */
+        h.meter = HAVE_METER;
         h.want = h.fstop + (ev8 * 3 + (ev8 >= 0 ? 4 : -4)) / 8;
     }
     shutter_led(h.shutter, sizeof(h.shutter));
@@ -2033,7 +2045,7 @@ static void hud_step()
     seen_fstop = fstop_now;
     int lit = !leds_on_half || get_halfshutter_pressed() || now < leds_until || now - dial_until < 0;
     int blink = (now / 400) % 2;
-    int ev8 = lit ? get_ae_value() : 0;
+    int ev8 = lit ? meter_ev8() : 0;
 
     int sig = lit | blink << 1 | need_wind << 2 | (frames_shot & 0xFF) << 3
             | lens_info.raw_shutter << 11 | (ev8 & 0xFF) << 19 | (current_fstop() & 0x1F) << 27;
