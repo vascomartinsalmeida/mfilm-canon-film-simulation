@@ -33,6 +33,7 @@ From the [latest release](../../releases/latest) (or the newest run under *Actio
 | Canon EOS 600D / Rebel T3i / Kiss X5 | 1.0.2 | `M-Film-<version>-camera-600D.102.zip` |
 | Canon EOS 650D / Rebel T4i / Kiss X6i | 1.0.4 | `M-Film-<version>-camera-650D.104.zip` |
 | Canon EOS 700D / Rebel T5i / Kiss X7i | 1.1.5 | `M-Film-<version>-camera-700D.115.zip` |
+| Canon EOS 750D / Rebel T6i / Kiss X8i | 1.1.0 | `M-Film-<version>-camera-750D.110.zip` |
 | Canon EOS 1100D / Rebel T3 / Kiss X50 | 1.0.5 | `M-Film-<version>-camera-1100D.105.zip` |
 | Canon EOS 1200D / Rebel T5 / Kiss X70 | 1.0.2 | `M-Film-<version>-camera-1200D.102.zip` |
 | Canon EOS 1300D / Rebel T6 / Kiss X80 | 1.1.0 | `M-Film-<version>-camera-1300D.110.zip` |
@@ -52,8 +53,8 @@ its line in the *Modules* tab says why. Tell us what it says.
 
 ## 2. Install
 
-On a [Canon EOS 1300D](#canon-eos-1300d) or [Canon EOS M2](#canon-eos-m2), read its section below
-first: the M2's card must not be formatted, and neither camera uses *Firmware ver.* → update.
+On a [Canon EOS 1300D](#canon-eos-1300d), [Canon EOS 750D](#canon-eos-750d) or [Canon EOS M2](#canon-eos-m2), read its section below
+first: the M2's card must not be formatted, and neither the 1300D nor the M2 uses *Firmware ver.* → update.
 
 > **Taking the card out.** Each time, switch the camera off and open the card door, then wait for
 > the card light to blink and go out (or 5 seconds, even if it doesn't blink) before you take the
@@ -101,6 +102,29 @@ Good to know before you start:
   has reports of them damaging 1300Ds for good
   ([magiclantern_simplified#199](https://github.com/reticulatedpines/magiclantern_simplified/pull/199)).
   The M-Film zip leaves them out.
+
+### Canon EOS 750D
+
+The 750D is the first DIGIC 6 camera M-Film builds for, and nobody has tried it on one yet. Magic
+Lantern's 750D port is experimental, and its screen works differently from the older cameras': it has
+no colour palette in the display hardware, so the film OS draws through a table in Magic Lantern
+instead ([ml-patches/750D.110](ml-dev/fork/ml-patches/README.md)). Its zip has Magic Lantern's own
+`ML-SETUP.FIR`, so the steps above are the same.
+
+1. **Firmware 1.1.0 only.** Check it first (MENU → last settings tab → *Firmware ver.*).
+2. **Plain Magic Lantern first.** Before M-Film, put Magic Lantern's own 750D build on a card and
+   check that the camera starts it. If it doesn't, M-Film won't either: tell us, and use the card
+   without Magic Lantern.
+3. Then M-Film, on another card. If the camera hangs at power on: battery out, put the old card
+   back. Either way send `ML/FILMROLL.LOG`, Magic Lantern's crash log if there is one, and a photo of
+   the screen if the film OS's colours look wrong.
+
+Good to know before you start:
+- **Loading a roll doesn't change the camera's settings here.** Magic Lantern only lets itself change
+  a few of the 750D's settings (a wrong one can brick these cameras), and ISO, white balance and picture
+  style aren't among them: set ISO yourself. The film's look comes when the roll is developed.
+- **The in-camera darkroom hasn't seen a 750D RAW yet.** If it fails or the prints look wrong, send one
+  of your RAW frames along with the log.
 
 ### Canon EOS M2
 

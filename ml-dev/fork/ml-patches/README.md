@@ -24,4 +24,5 @@ ml-patches/<platform>/no-modules  Magic Lantern modules that must not be in this
 | 1300D.110 | `0001-1300D-initial-support.patch` | Magic Lantern's port (142472e, 2026-10-04), which came after the base |
 | 1300D.110 | `0002-1300D-audio-gain-sem-placeholder-crash.patch` | The port froze a tester's 1300D at power on: `PROP_MVR_REC_START` gives the audio gain semaphore before `my_sounddev_task` has made it, and Canon asserts in PropMgr (#85). Found and fixed by the tester; not in Magic Lantern yet |
 | 1300D.110 | `no-modules` | Magic Lantern has reports of `mlv_lite` damaging 1300Ds (magiclantern_simplified PR #199) |
+| 750D.110 | `0001-750D-rgb-palette-the-film-os-can-set.patch` | DIGIC 6 has no `LCD_Palette`: ML's RGBA table (`indexed2rgb`) gets all 256 entries and `indexed2rgb_set()`, so the film OS can draw its 254 colours (made for M-Film, not in Magic Lantern) |
 | EOSM2.103 | `0001-EOSM2-initial-support.patch` | EOS M2 (1.0.3) port and 8.3 `EOSM2103.SYM` filename fix, rebased onto the base (not in Magic Lantern yet) |

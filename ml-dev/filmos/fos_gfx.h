@@ -138,6 +138,12 @@ extern uint32_t fos_pal[256];
 uint32_t fos_screen_yuv(int ix, int white_y, int std, int sat, int warm, int bright);
 uint32_t fos_screen_yuv_rgb(uint32_t rgb, int white_y, int std, int sat, int warm, int bright);   /* any 0xRRGGBB */
 
+/* What a screen that takes RGB gets (DIGIC 6, the 750D): 0xFFRRGGBB, opaque,
+ * with the same sat, warm and bright settings. No std or white: nothing
+ * decodes it but the screen itself. */
+uint32_t fos_screen_argb(int ix, int sat, int warm, int bright);
+uint32_t fos_screen_argb_rgb(uint32_t rgb, int sat, int warm, int bright);   /* any 0xRRGGBB */
+
 /* back to 0xRRGGBB, as a screen decoding Canon's way would show it */
 uint32_t fos_screen_rgb(uint32_t yuv, int white_y);
 

@@ -155,15 +155,41 @@ uint32_t fos_screen_yuv(int ix, int white_y, int std, int sat, int warm, int bri
     return fos_screen_yuv_rgb(fos_pal[ix], white_y, std, sat, warm, bright);
 }
 
-uint32_t fos_screen_yuv_rgb(uint32_t rgb, int white_y, int std, int sat, int warm, int bright)
+/* the screen settings' warmth and brightness, on 0xRRGGBB, for both kinds of screen */
+static void screen_adjust(uint32_t rgb, int warm, int bright, int c[3])
 {
-    int c[3] = { (rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF, rgb & 0xFF };
+    c[0] = (rgb >> 16) & 0xFF; c[1] = (rgb >> 8) & 0xFF; c[2] = rgb & 0xFF;
     /* warmer: more red, less blue, white included */
     c[0] = fos_clamp(c[0] * (100 + 3 * warm) / 100, 0, 255);
     c[2] = fos_clamp(c[2] * (100 - 3 * warm) / 100, 0, 255);
     /* brighter: the mid tones lift, black and white stay */
     for (int i = 0; i < 3; i++)
         c[i] = fos_clamp(c[i] + bright * 6 * c[i] * (255 - c[i]) / (100 * 255), 0, 255);
+}
+
+uint32_t fos_screen_argb(int ix, int sat, int warm, int bright)
+{
+    return fos_screen_argb_rgb(fos_pal[ix], sat, warm, bright);
+}
+
+/* A screen that takes RGB (DIGIC 6: the 750D's RGBA layer) rather than Y, Cb,
+ * Cr: the same warmth and brightness, and the colour scaled around the same
+ * BT.601 luma, which is what scaling Cb and Cr does on the others. Opaque. */
+uint32_t fos_screen_argb_rgb(uint32_t rgb, int sat, int warm, int bright)
+{
+    int c[3];
+    screen_adjust(rgb, warm, bright, c);
+    int s = 100 + 6 * sat;              /* colour, % */
+    int yf = (299 * c[0] + 587 * c[1] + 114 * c[2]) / 1000;
+    for (int i = 0; i < 3; i++)
+        c[i] = fos_clamp(yf + (c[i] - yf) * s / 100, 0, 255);
+    return 0xFF000000u | (uint32_t) c[0] << 16 | (uint32_t) c[1] << 8 | (uint32_t) c[2];
+}
+
+uint32_t fos_screen_yuv_rgb(uint32_t rgb, int white_y, int std, int sat, int warm, int bright)
+{
+    int c[3];
+    screen_adjust(rgb, warm, bright, c);
     int r = c[0], g = c[1], b = c[2];
     int s = 100 + 6 * sat;              /* colour, % */
     int y, u, v;

@@ -33,7 +33,7 @@ EOSM2.103     testing   605952      Canon EOS M2 | New, on a port of Magic Lante
 5D2.212       working   -           Canon EOS 5D Mark II | Works since 0.1.3, whose smaller build no longer hangs at power on and fixes the pink prints (#18, #32); another owner reports no hang either (#157). 0.2 not confirmed here yet: say if it starts. | ใช้ได้ตั้งแต่ 0.1.3 ซึ่ง build ที่เล็กลงไม่ค้างตอนเปิดเครื่องแล้ว และแก้รูปสีชมพู (#18, #32) เจ้าของอีกคนก็แจ้งว่าไม่ค้าง (#157) 0.2 ยังไม่มีคนยืนยันบนรุ่นนี้ ลองแล้วแจ้งผลได้
 7D.203        no        -           Canon EOS 7D (Magic Lantern's current source doesn't build it)
 200D.101      no        -           Canon EOS 200D / Rebel SL2
-750D.110      no        -           Canon EOS 750D / Rebel T6i
+750D.110      testing   -           Canon EOS 750D / Rebel T6i / Kiss X8i | New, and the first DIGIC 6 camera: Magic Lantern's 750D port is experimental, and its screen has no hardware palette, so the film OS draws through Magic Lantern's RGBA table, made 256 colours long by a camera patch (ml-patches/750D.110). Not tried on a camera yet: start with plain Magic Lantern on firmware 1.1.0, then this. | ใหม่ และเป็นกล้อง DIGIC 6 ตัวแรก: Magic Lantern สำหรับ 750D ยังเป็นรุ่นทดลอง และจอไม่มี palette ในฮาร์ดแวร์ film OS จึงวาดผ่านตาราง RGBA ของ Magic Lantern ที่ขยายเป็น 256 สีด้วย camera patch (ml-patches/750D.110) ยังไม่ได้ลองบนกล้องจริง: ลอง Magic Lantern เปล่าบนเฟิร์มแวร์ 1.1.0 ก่อน แล้วค่อยลองตัวนี้
 77D.110       no        -           Canon EOS 77D
 80D.103       no        -           Canon EOS 80D
 7D2.112       no        -           Canon EOS 7D Mark II

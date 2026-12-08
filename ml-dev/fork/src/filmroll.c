@@ -323,10 +323,13 @@ static void apply_film(int index)
 {
     const struct fos_film *f = &fos_films[COERCE(index, 0, fos_nfilms - 1)];
 
-#ifndef CONFIG_PROP_REQUEST_CHANGE
+#if !defined(CONFIG_PROP_REQUEST_CHANGE) || defined(CONFIG_DIGIC_VI)
     /* Magic Lantern can't change Canon's settings on this camera (the 1300D: off in its features.h),
      * so the roll keeps the camera's ISO, white balance and picture style: the look comes when the
-     * roll is developed. Asking anyway would only wait a second for an answer that never comes. */
+     * roll is developed. Asking anyway would only wait a second for an answer that never comes.
+     * On DIGIC 6 (the 750D) it is on, but only for the properties in the camera's
+     * property_whitelist.h (auto power off and the shutter button), which ML keeps that short
+     * because a wrong write can brick these cameras: none of the roll's settings is there. */
     (void)f;
     return;
 #endif
@@ -658,9 +661,49 @@ static uint32_t palette_probe = 0;
 static int photo_mode = 0, photo_n = 0, photo_k = 256;
 static uint8_t photo_pal[FOS_PRINT_COLOURS][3];
 
+#ifdef FEATURE_VRAM_RGBA
+/* DIGIC 6 (the 750D) has no palette in the display hardware (LCD_Palette is
+ * 0 there). Magic Lantern draws an 8-bit buffer of its own (bmp_vram();
+ * bmp_vram_real() is Canon's RGBA layer) and a task turns it into Canon's
+ * RGBA layer through a table, indexed2rgb, at most 20 times a second when
+ * asked (ml_refresh_display_needed). The camera patch in ml-patches/750D.110
+ * makes that table 256 entries long and settable (indexed2rgb_set): it is
+ * the palette here. Canon's entries are kept, to put back. */
+static uint32_t rgb_canon[256];
+static int rgb_canon_saved = 0;
+#define SCREEN_VRAM() bmp_vram()
+#define SCREEN_DIRTY() (ml_refresh_display_needed = 1)
+#else
+#define SCREEN_VRAM() bmp_vram_real()
+#define SCREEN_DIRTY() ((void) 0)
+#endif
+
 static void palette_ours()
 {
     if (!DISPLAY_IS_ON) return;
+#ifdef FEATURE_VRAM_RGBA
+    if (!rgb_canon_saved)
+    {
+        for (int i = 0; i < 256; i++)
+            rgb_canon[i] = indexed2rgb(i);
+        rgb_canon_saved = 1;
+    }
+    for (int i = 1; i < 255; i++)
+    {
+        uint32_t entry;
+        if (!photo_mode)
+            entry = fos_screen_argb(i, scr_sat, scr_warm, scr_bright);
+        else
+        {
+            const uint8_t *c = i <= photo_n ? photo_pal[i - 1] :
+                               i >= FOS_FIXED_BASE && i < FOS_FIXED_BASE + FOS_FIXED_N ? fos_fixed_rgb[i - FOS_FIXED_BASE] : 0;
+            uint32_t rgb = c ? (uint32_t) (c[0] * photo_k >> 8) << 16 | (uint32_t) (c[1] * photo_k >> 8) << 8 | (uint32_t) (c[2] * photo_k >> 8) : 0;
+            entry = fos_screen_argb_rgb(rgb, scr_sat, scr_warm, scr_bright);
+        }
+        if (i == PALETTE_PROBE) palette_probe = entry;
+        indexed2rgb_set(i, entry);
+    }
+#else
     /* Canon's white tells the opacity and where white sits in luma
      * (its own conversion puts it at 235, not 255) */
     uint32_t white = LCD_Palette[3 * COLOR_WHITE + 2];
@@ -684,15 +727,22 @@ static void palette_ours()
         EngDrvOut(LCD_Palette[3 * i], entry);
         EngDrvOut(LCD_Palette[3 * i + 0x300], entry);
     }
+#endif
 }
 
 static void palette_canon()
 {
+#ifdef FEATURE_VRAM_RGBA
+    if (rgb_canon_saved)
+        for (int i = 1; i < 255; i++)
+            indexed2rgb_set(i, rgb_canon[i]);
+#else
     for (int i = 1; i < 255; i++)
     {
         EngDrvOut(LCD_Palette[3 * i], LCD_Palette[3 * i + 2]);
         EngDrvOut(LCD_Palette[3 * i + 0x300], LCD_Palette[3 * i + 2]);
     }
+#endif
 }
 
 /* Canon letting go of the hold on its screen (WINSYS_BMP_DIRTY_BIT_NEG):
@@ -702,7 +752,15 @@ static void palette_canon()
  * with Canon still getting the buttons. After a few times in a row the hold
  * is left alone until the camera is restarted, and the camera works as it
  * did on 0.1.5, where the hold was taken once. 1 if it was taken again. */
+#ifdef FEATURE_VRAM_RGBA
+/* DIGIC 6 (the 750D): where Canon keeps that bit isn't known yet (its
+ * consts.h: "wrong, no idea"), so it is set only where Magic Lantern's own
+ * menu sets it, as the film OS opens and closes, never again and again here.
+ * Canon draws on its own layer there anyway, and ours is copied over it. */
+static int hold_given_up = 1;
+#else
 static int hold_given_up = 0;
+#endif
 
 static int hold_again(const char *who)
 {
@@ -896,7 +954,20 @@ void fos_port_sleep(int ms)
         idle_wakeup_reset_counters(-10);
         last_wake = now;
     }
+#ifdef FEATURE_VRAM_RGBA
+    uint32_t probe = indexed2rgb(PALETTE_PROBE);
+    /* Canon draws on its own RGBA layer, which ours is copied onto only when
+     * asked: ask now and then, so what Canon drew doesn't stay (on the other
+     * cameras overdrawn() finds it in the one buffer both draw in) */
+    static int last_repaint = 0;
+    if (now - last_repaint > 200)
+    {
+        SCREEN_DIRTY();
+        last_repaint = now;
+    }
+#else
     uint32_t probe = shamem_read(LCD_Palette[3 * PALETTE_PROBE]);
+#endif
     if ((probe && probe != palette_probe) || now - ui_last_palette > 1000)
     {
         palette_ours();
@@ -1034,7 +1105,7 @@ static void ui_overdrawn_check(int at_once)
     int now = get_ms_clock();
     if (now - last < 50 && !at_once) return;
     last = now;
-    uint8_t *vram = bmp_vram_real();
+    uint8_t *vram = SCREEN_VRAM();
     if (!vram || !DISPLAY_IS_ON) return;
     int y0, y1;
     if (vram_moved(vram))
@@ -1055,7 +1126,7 @@ static void ui_overdrawn_check(int at_once)
 
 void fos_port_present(const uint8_t *rows, int pitch, int y0, int y1)
 {
-    uint8_t *vram = bmp_vram_real();
+    uint8_t *vram = SCREEN_VRAM();
     if (!vram || !DISPLAY_IS_ON)
         return;
     y0 = COERCE(y0, 0, FOS_H);
@@ -1065,6 +1136,7 @@ void fos_port_present(const uint8_t *rows, int pitch, int y0, int y1)
         memcpy(vram + y * BMPPITCH, rows + (y - y0) * pitch, FOS_W);
         shown_sum[y] = row_sum(vram + y * BMPPITCH);
     }
+    SCREEN_DIRTY();
 }
 
 void fos_port_palette()
@@ -1074,12 +1146,18 @@ void fos_port_palette()
     if (!logged && debug_log)
     {
         logged = 1;
+#ifdef FEATURE_VRAM_RGBA
+        dbg("canon palette (RGBA) 1-7: %08x %08x %08x %08x %08x %08x %08x",
+            indexed2rgb(1), indexed2rgb(2), indexed2rgb(3), indexed2rgb(4),
+            indexed2rgb(5), indexed2rgb(6), indexed2rgb(7));
+#else
         dbg("canon palette 1-7: %08x %08x %08x %08x %08x %08x %08x",
             LCD_Palette[3 * 1 + 2], LCD_Palette[3 * 2 + 2], LCD_Palette[3 * 3 + 2], LCD_Palette[3 * 4 + 2],
             LCD_Palette[3 * 5 + 2], LCD_Palette[3 * 6 + 2], LCD_Palette[3 * 7 + 2]);
         dbg("canon palette 8-15: %08x %08x %08x %08x %08x %08x %08x %08x",
             LCD_Palette[3 * 8 + 2], LCD_Palette[3 * 9 + 2], LCD_Palette[3 * 10 + 2], LCD_Palette[3 * 11 + 2],
             LCD_Palette[3 * 12 + 2], LCD_Palette[3 * 13 + 2], LCD_Palette[3 * 14 + 2], LCD_Palette[3 * 15 + 2]);
+#endif
     }
     photo_mode = 0;
     palette_ours();
@@ -1789,6 +1867,7 @@ static void hud_draw(int lit, int blink, int plate, int all, int only_stale)
     h.flash = get_ms_clock() - leds_until < 0;
     h.batt = hud_batt ? fos_port_battery(&h.batt_exact) : -1;
     int put = hud_put(&h, plate, all, only_stale);
+    SCREEN_DIRTY();
 #if !FOS_LV_ONLY
     if (put < 0 && plate) plate_sums();
 #else
@@ -1802,6 +1881,7 @@ static void hud_clear()
     if (vram)
         fos_hud_clear(vram, BMPPITCH, COERCE(hud_style, 0, FOS_HUD_STYLES - 1), &hud_pal);
     hud_all_stale();
+    SCREEN_DIRTY();
 }
 
 /* one HUD refresh; called from the main loop */
@@ -2288,6 +2368,12 @@ static void filmroll_task()
             hud_step();                     /* every 100 ms */
             flip_step(0);
             expsim_step();
+#ifdef FEATURE_VRAM_RGBA
+            /* the HUD or the plate up: over whatever Canon drew on its own
+             * layer since (fos_port_sleep does it for the film OS) */
+            if (!ui_running && (hud_visible() || plate_visible()) && k % 4 == 0)
+                SCREEN_DIRTY();
+#endif
         }
 #if !FOS_LV_ONLY
         else if (plate_overdrawn())

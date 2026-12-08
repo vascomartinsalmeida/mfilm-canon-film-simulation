@@ -45,7 +45,10 @@ needs a new `filmroll.c`-like file; the screens stay as they are. Things to chec
 - **Screen.** 720 × 480 is Magic Lantern's bitmap size on every camera it supports, so layouts carry
   over. The palette trick (`palette_ours` / `palette_canon` in `filmroll.c`, 254 colours written into
   the bitmap overlay's palette as Y/Cb/Cr) works on DIGIC 4 and 5; check that colours look right
-  (System → Screen colour has a test chart).
+  (System → Screen colour has a test chart). DIGIC 6 (the 750D) has no such palette: Magic Lantern
+  draws an 8-bit buffer of its own and copies it onto Canon's RGBA layer through a table, which a
+  camera patch makes 256 entries long and settable; the film OS writes its colours there as RGB
+  (`fos_screen_argb`) and asks for the copy (`FEATURE_VRAM_RGBA` in `filmroll.c`).
 - **Keys.** The EOS M has few buttons and a touch screen, so the Film OS uses SET, the four arrows,
   the wheel, PLAY, MENU, INFO, half-shutter and two-finger touch (`MODULE_KEY_*` in `filmroll.c`).
   Bodies with a top dial, Q button or joystick should map them; keep half-shutter = "leave".
@@ -108,7 +111,9 @@ All the DIGIC 4 and 5 cameras build already, and testers have tried most of them
 ([the list](README.md#cameras)): what they need now is someone with a camera still marked *needs a
 tester*, or with one of the known problems there. The closest to the EOS M are the **100D, 650D and
 700D**: the same sensor, the same DIGIC 5. The 1300D (DIGIC 4+) is the newest: Magic Lantern added it in October 2026, and
-M-Film builds it from a camera patch. DIGIC 6 and later (80D, 200D, EOS R …) wait for Magic
+M-Film builds it from a camera patch. The 750D is the first DIGIC 6 camera: Magic Lantern's port is
+experimental, and its screen has no hardware palette (see *Screen* above, and `FEATURE_VRAM_RGBA` in
+`filmroll.c`). The other DIGIC 6 and later cameras (80D, 200D, EOS R …) wait for Magic
 Lantern itself, and the 7D doesn't build in Magic Lantern's current source.
 
 ## How to go about a port
